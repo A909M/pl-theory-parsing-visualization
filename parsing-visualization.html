@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LL(1) & LR(0) Parsing Visualization</title>
+  <style>
+    :root {
+      --bg: #07111f;
+      --bg-soft: #0e1b30;
+      --panel: rgba(13, 24, 44, 0.82);
+      --panel-strong: rgba(9, 17, 31, 0.95);
+      --line: rgba(144, 182, 255, 0.18);
+      --text: #eef4ff;
+      --muted: #adc0e6;
+      --accent: #66e3c4;
+      --accent-2: #ffcf70;
+      --accent-3: #8db0ff;
+      --danger: #ff8f8f;
+      --shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+      --radius: 24px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Noto Naskh Arabic", "Amiri", "Segoe UI", Tahoma, sans-serif;
+      background:
+        radial-gradient(circle at top right, rgba(102, 227, 196, 0.12), transparent 26%),
+        radial-gradient(circle at top left, rgba(141, 176, 255, 0.18), transparent 30%),
+        linear-gradient(160deg, #06101c 0%, #081528 48%, #030914 100%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 42px 42px;
+      opacity: 0.28;
+    }
+
+    .wrap {
+      width: min(1200px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 72px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero,
+    .card,
+    .stepper,
+    .compare,
+    .summary {
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .hero {
+      padding: 34px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      left: -10%;
+      bottom: -25%;
+      width: 280px;
+      height: 280px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 207, 112, 0.2), transparent 65%);
+      filter: blur(10px);
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      color: var(--accent);
+      font-size: 0.95rem;
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    h1, h2, h3 {
+      margin: 0;
+      font-family: "Georgia", "Times New Roman", serif;
+      letter-spacing: 0.2px;
+    }
+
+    h1 {
+      font-size: clamp(2.2rem, 5vw, 4.3rem);
+      line-height: 1.1;
+      margin-top: 18px;
+      max-width: 12ch;
+    }
+
+    .hero p {
+      font-size: 1.15rem;
+      line-height: 1.9;
+      color: var(--muted);
+      max-width: 70ch;
+      margin: 18px 0 0;
+    }
+
+    .hero-grid,
+    .overview-grid,
+    .stepper-grid,
+    .compare-grid,
+    .glossary-grid,
+    .footer-grid {
+      display: grid;
+      gap: 18px;
+    }
+
+    .hero-grid {
+      grid-template-columns: 1.3fr 0.9fr;
+      align-items: start;
+      gap: 26px;
+    }
+
+    .mini-board {
+      background: var(--panel-strong);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px;
+      padding: 20px;
+      position: relative;
+    }
+
+    .mini-board h3 {
+      font-size: 1.1rem;
+      color: var(--accent-2);
+      margin-bottom: 12px;
+    }
+
+    .code-ribbon {
+      font-family: "Courier New", monospace;
+      font-size: 1rem;
+      line-height: 1.9;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 16px;
+      padding: 16px;
+      color: #f8fbff;
+      direction: ltr;
+      text-align: left;
+      white-space: pre-line;
+    }
+
+    .section {
+      margin-top: 24px;
+    }
+
+    .section-title {
+      font-size: clamp(1.5rem, 3vw, 2.4rem);
+      margin-bottom: 10px;
+    }
+
+    .section-intro {
+      color: var(--muted);
+      line-height: 1.9;
+      margin: 0 0 16px;
+    }
+
+    .overview-grid,
+    .compare-grid,
+    .glossary-grid,
+    .footer-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .card {
+      padding: 22px;
+    }
+
+    .card h3 {
+      font-size: 1.3rem;
+      margin-bottom: 10px;
+    }
+
+    .card p,
+    .card li {
+      color: var(--muted);
+      line-height: 1.9;
+      margin: 0;
+    }
+
+    ul.clean {
+      list-style: none;
+      padding: 0;
+      margin: 14px 0 0;
+    }
+
+    ul.clean li {
+      padding: 10px 0;
+      border-bottom: 1px dashed rgba(255,255,255,0.1);
+    }
+
+    ul.clean li:last-child {
+      border-bottom: 0;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(102, 227, 196, 0.12);
+      color: var(--accent);
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+    }
+
+    .stepper {
+      margin-top: 18px;
+      padding: 24px;
+    }
+
+    .stepper-grid {
+      grid-template-columns: 1.08fr 0.92fr;
+      align-items: start;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
+      color: var(--text);
+      padding: 12px 16px;
+      border-radius: 14px;
+      cursor: pointer;
+      font: inherit;
+      transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      border-color: rgba(255,255,255,0.28);
+    }
+
+    button.active {
+      background: linear-gradient(180deg, rgba(102, 227, 196, 0.2), rgba(102, 227, 196, 0.08));
+      border-color: rgba(102, 227, 196, 0.38);
+      color: #fff;
+    }
+
+    .progress {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.06);
+      overflow: hidden;
+      margin: 12px 0 6px;
+    }
+
+    .progress > span {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.25s ease;
+    }
+
+    .counter {
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    .panel {
+      background: rgba(255,255,255,0.025);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 18px;
+      padding: 18px;
+      margin-top: 14px;
+    }
+
+    .panel-title {
+      color: var(--accent-2);
+      margin-bottom: 10px;
+      font-weight: 700;
+    }
+
+    .stack-view,
+    .input-view {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      direction: ltr;
+      justify-content: flex-start;
+    }
+
+    .stack-token,
+    .input-token {
+      min-width: 44px;
+      text-align: center;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-family: "Courier New", monospace;
+      font-weight: 700;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.04);
+    }
+
+    .stack-token.top {
+      background: rgba(255, 207, 112, 0.16);
+      border-color: rgba(255, 207, 112, 0.38);
+      color: #fff4cf;
+    }
+
+    .input-token.next {
+      background: rgba(102, 227, 196, 0.16);
+      border-color: rgba(102, 227, 196, 0.4);
+      color: #e8fff8;
+    }
+
+    .state-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      direction: ltr;
+      margin-top: 10px;
+    }
+
+    .state-box {
+      border: 1px solid rgba(141, 176, 255, 0.28);
+      background: rgba(141, 176, 255, 0.08);
+      border-radius: 12px;
+      padding: 10px 12px;
+      min-width: 48px;
+      text-align: center;
+      font-family: "Courier New", monospace;
+      font-weight: 700;
+    }
+
+    .action-box {
+      margin-top: 12px;
+      padding: 16px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(102, 227, 196, 0.12), rgba(102, 227, 196, 0.03));
+      border: 1px solid rgba(102, 227, 196, 0.18);
+      color: #effff8;
+      line-height: 1.9;
+    }
+
+    .mental-flow {
+      display: grid;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .flow-step {
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.035);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .flow-step strong {
+      color: var(--accent);
+    }
+
+    .compare {
+      padding: 24px;
+      margin-top: 18px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      overflow: hidden;
+      border-radius: 14px;
+      margin-top: 10px;
+    }
+
+    th, td {
+      border: 1px solid rgba(255,255,255,0.08);
+      padding: 12px;
+      text-align: right;
+      vertical-align: top;
+      line-height: 1.8;
+    }
+
+    th {
+      background: rgba(255,255,255,0.05);
+      color: var(--accent-2);
+    }
+
+    .summary {
+      margin-top: 22px;
+      padding: 24px;
+    }
+
+    .summary strong {
+      color: var(--accent);
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    .footer-grid .card {
+      min-height: 100%;
+    }
+
+    .lecture-link {
+      color: var(--accent-2);
+      font-weight: 700;
+    }
+
+    @media (max-width: 960px) {
+      .hero-grid,
+      .stepper-grid,
+      .overview-grid,
+      .compare-grid,
+      .glossary-grid,
+      .footer-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .wrap {
+        width: min(100% - 18px, 1200px);
+      }
+
+      .hero,
+      .card,
+      .stepper,
+      .compare,
+      .summary {
+        border-radius: 20px;
+      }
+
+      .hero,
+      .stepper,
+      .compare,
+      .summary,
+      .card {
+        padding: 18px;
+      }
+
+      button {
+        flex: 1 1 auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <div class="hero-grid">
+        <div>
+          <div class="eyebrow">Chapter 3 · Parsing · Visualization Lab</div>
+          <h1>تعلم LL(1) و LR(0) بصريًا وبالتدرج الذهني</h1>
+          <p>
+            هذه الصفحة تعيد بناء فكرة المحاضرة على شكل <strong>لوحة تفاعلية</strong>: ما الفرق بين
+            <strong>Top-Down</strong> و <strong>Bottom-Up</strong>، كيف يعمل <strong>LL(1)</strong> خطوة بخطوة،
+            وكيف يعمل <strong>LR(0)</strong> عبر <strong>shift / reduce</strong>. الهدف هنا ليس حفظ التعريف فقط،
+            بل أن ترى الحركة العقلية للـ parser وكأنها فيلم قصير أمامك.
+          </p>
+        </div>
+
+        <aside class="mini-board">
+          <h3>الفكرة التي يجب أن تثبت في ذهنك</h3>
+          <div class="code-ribbon">LL(1) = أتوقع ماذا سيأتي ثم أوسّع القاعدة
+
+LR(0) = أقرأ ما بُني بالفعل ثم أختزل handle مناسب
+
+Top-Down  : من الجذر إلى الأوراق
+Bottom-Up : من الأوراق إلى الجذر</div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">خريطة الفصل قبل التفاصيل</h2>
+      <p class="section-intro">
+        المحاضرة تنتقل من معنى Parsing، إلى صعوبة الـ recursive descent، ثم إلى LL(1)، وبعدها إلى
+        Bottom-Up و LR(0). لذلك رتبت لك المحتوى بنفس التسلسل لكن بشرح أوضح.
+      </p>
+
+      <div class="overview-grid">
+        <article class="card">
+          <span class="tag">Top-Down</span>
+          <h3>كيف يفكر LL(1)</h3>
+          <p>
+            يبدأ من الرمز الابتدائي مثل <code>E</code>، ثم يقرر أي production يختار اعتمادًا على
+            <strong>lookahead واحد</strong>. هو لا ينتظر أن يرى الشجرة مكتملة؛ بل يتنبأ بما يجب أن يظهر الآن.
+          </p>
+          <ul class="clean">
+            <li><strong>القراءة:</strong> من اليسار إلى اليمين</li>
+            <li><strong>الاشتقاق:</strong> Leftmost derivation</li>
+            <li><strong>الأداة الذهنية:</strong> Stack + Parsing Table</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <span class="tag">Bottom-Up</span>
+          <h3>كيف يفكر LR(0)</h3>
+          <p>
+            يبدأ من التوكنات نفسها، ثم يعتمد على <strong>state + action/goto</strong> ليعرف: هل وصلنا إلى
+            handle كامل يمكن اختزاله إلى nonterminal؟ كأنه يعيد بناء الشجرة من القاعدة إلى الأعلى.
+          </p>
+          <ul class="clean">
+            <li><strong>القراءة:</strong> من اليسار إلى اليمين</li>
+            <li><strong>الفكرة:</strong> Rightmost derivation in reverse</li>
+            <li><strong>الأداة الذهنية:</strong> Shift / Reduce + States</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section class="section stepper" id="ll1-section">
+      <div class="stepper-grid">
+        <div>
+          <h2 class="section-title">LL(1) Parsing — المثال التفاعلي</h2>
+          <p class="section-intro">
+            هذا المثال مأخوذ من المحاضرة نفسها. اضغط التالي لترى كيف يتغير الـ stack والإدخال وماذا يختار
+            الـ parser في كل لحظة.
+          </p>
+
+          <div class="code-ribbon">Grammar
+E → T X
+X → A T X | λ
+A → + | -
+T → F N
+N → M F N | λ
+M → *
+F → ( E ) | n
+
+Input
+( n + ( n ) ) * n $</div>
+
+          <div class="controls">
+            <button class="active" data-target="ll1" data-action="prev">السابق</button>
+            <button data-target="ll1" data-action="next">التالي</button>
+            <button data-target="ll1" data-action="reset">إعادة من البداية</button>
+          </div>
+          <div class="progress"><span id="ll1-progress"></span></div>
+          <div class="counter" id="ll1-counter"></div>
+
+          <div class="panel">
+            <div class="panel-title">الـ Stack</div>
+            <div class="stack-view" id="ll1-stack"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">الـ Input</div>
+            <div class="input-view" id="ll1-input"></div>
+          </div>
+
+          <div class="action-box" id="ll1-action"></div>
+        </div>
+
+        <div>
+          <div class="panel">
+            <div class="panel-title">الفكرة العقلية الحالية</div>
+            <div id="ll1-mental" class="muted"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">كيف تتذكر LL(1)</div>
+            <div class="mental-flow">
+              <div class="flow-step"><strong>1)</strong> ابدأ بالرمز الابتدائي داخل الـ stack.</div>
+              <div class="flow-step"><strong>2)</strong> انظر إلى <code>top of stack</code> والرمز القادم من الإدخال.</div>
+              <div class="flow-step"><strong>3)</strong> إذا كان الأعلى nonterminal، اختر production من الجدول.</div>
+              <div class="flow-step"><strong>4)</strong> إذا كان الأعلى terminal يطابق الإدخال، نفذ match.</div>
+              <div class="flow-step"><strong>5)</strong> إذا وصلت إلى <code>$</code> في الاثنين، فالتحليل ناجح.</div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">ملحوظة المحاضرة</div>
+            <p class="muted">
+              LL(1) يحل مشكلة الـ recursive-descent غير المتحكم فيه، لأنه يجعل اختيار القاعدة
+              مبنيًا على جدول بدل التخمين العشوائي أو backtracking.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section stepper" id="lr0-section">
+      <div class="stepper-grid">
+        <div>
+          <h2 class="section-title">LR(0) Parsing — المثال التفاعلي</h2>
+          <p class="section-intro">
+            هنا نرى الـ parser من النوع bottom-up. بدل التوسيع، هو يبني ثم يختزل. لاحظ كيف تتكرر
+            حركتا <strong>shift</strong> و <strong>reduce</strong> حتى نصل إلى <strong>accept</strong>.
+          </p>
+
+          <div class="code-ribbon">Grammar
+A' → A
+A  → a
+A  → ( A )
+
+Input
+( ( a ) ) $</div>
+
+          <div class="controls">
+            <button class="active" data-target="lr0" data-action="prev">السابق</button>
+            <button data-target="lr0" data-action="next">التالي</button>
+            <button data-target="lr0" data-action="reset">إعادة من البداية</button>
+          </div>
+          <div class="progress"><span id="lr0-progress"></span></div>
+          <div class="counter" id="lr0-counter"></div>
+
+          <div class="panel">
+            <div class="panel-title">Stack مع الحالات</div>
+            <div class="state-strip" id="lr0-stack"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">Input</div>
+            <div class="input-view" id="lr0-input"></div>
+          </div>
+
+          <div class="action-box" id="lr0-action"></div>
+        </div>
+
+        <div>
+          <div class="panel">
+            <div class="panel-title">الفكرة العقلية الحالية</div>
+            <div id="lr0-mental" class="muted"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">جدول المحاضرة المختصر</div>
+            <table>
+              <thead>
+                <tr>
+                  <th>State</th>
+                  <th>(</th>
+                  <th>a</th>
+                  <th>)</th>
+                  <th>Goto A</th>
+                  <th>المعنى</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>0</td><td>shift 3</td><td>shift 2</td><td>—</td><td>1</td><td>البداية</td></tr>
+                <tr><td>1</td><td>—</td><td>—</td><td>—</td><td>—</td><td>Accept للحالة النهائية</td></tr>
+                <tr><td>2</td><td>reduce</td><td>reduce</td><td>reduce</td><td>—</td><td>A → a</td></tr>
+                <tr><td>3</td><td>shift 3</td><td>shift 2</td><td>—</td><td>4</td><td>داخل القوس</td></tr>
+                <tr><td>4</td><td>—</td><td>—</td><td>shift 5</td><td>—</td><td>ننتظر )</td></tr>
+                <tr><td>5</td><td>reduce</td><td>reduce</td><td>reduce</td><td>—</td><td>A → (A)</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">كيف تتذكر LR(0)</div>
+            <div class="mental-flow">
+              <div class="flow-step"><strong>1)</strong> اقرأ التوكن القادم وادفعه إلى الـ stack عبر shift.</div>
+              <div class="flow-step"><strong>2)</strong> إذا دلت الحالة الحالية على handle مكتمل، نفذ reduce.</div>
+              <div class="flow-step"><strong>3)</strong> بعد reduce استخدم GOTO لتحديد الحالة الجديدة.</div>
+              <div class="flow-step"><strong>4)</strong> استمر حتى تصل إلى accept action في القاعدة المكبرة.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section compare">
+      <h2 class="section-title">مقارنة ذهنية سريعة: LL(1) vs LR(0)</h2>
+      <div class="compare-grid">
+        <div>
+          <table>
+            <thead>
+              <tr>
+                <th>البند</th>
+                <th>LL(1)</th>
+                <th>LR(0)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>اتجاه البناء</td>
+                <td>من الجذر إلى الأوراق</td>
+                <td>من الأوراق إلى الجذر</td>
+              </tr>
+              <tr>
+                <td>الفكرة</td>
+                <td>Predict / Expand</td>
+                <td>Shift / Reduce</td>
+              </tr>
+              <tr>
+                <td>الاعتماد</td>
+                <td>Lookahead واحد</td>
+                <td>States + Items</td>
+              </tr>
+              <tr>
+                <td>ما الذي أسأل عنه الآن؟</td>
+                <td>أي production أختار؟</td>
+                <td>هل تسمح الحالة الحالية بعملية reduce؟</td>
+              </tr>
+              <tr>
+                <td>الصورة الذهنية</td>
+                <td>أنا أتوقع القادم</td>
+                <td>أنا أتعرف على شيء تم بناؤه</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h3>طريقة الحفظ قبل الاختبار</h3>
+          <ul class="clean">
+            <li><strong>LL(1):</strong> إذا رأيت stack + input + table، فكر في expand ثم match.</li>
+            <li><strong>LR(0):</strong> إذا رأيت states + action/goto، فكر في shift ثم reduce بحسب الحالة لا بمجرد شكل الرموز.</li>
+            <li><strong>Leftmost derivation:</strong> مرتبط بـ LL.</li>
+            <li><strong>Rightmost derivation in reverse:</strong> مرتبط بـ LR.</li>
+            <li><strong>λ في LL:</strong> لا تعني غياب القرار؛ بل تعني اختيار production محدد لا يضيف رموزًا جديدة حسب lookahead.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">قاموس المصطلحات داخل المحاضرة</h2>
+      <div class="glossary-grid">
+        <article class="card">
+          <h3>Leftmost Derivation</h3>
+          <p>في كل خطوة نوسّع أقصى nonterminal يسارًا. هذا بالضبط ما يحاكيه LL(1).</p>
+        </article>
+        <article class="card">
+          <h3>Rightmost Derivation in Reverse</h3>
+          <p>هو ما نصل إليه عندما نحلل Bottom-Up: نختزل ما بُني حتى نعود إلى الرمز الابتدائي.</p>
+        </article>
+        <article class="card">
+          <h3>Item في LR(0)</h3>
+          <p>هو production عليها نقطة توضح كم جزء تم التعرف عليه بالفعل، مثل <code>A → ( . A )</code>.</p>
+        </article>
+        <article class="card">
+          <h3>Handle</h3>
+          <p>هو الجزء الذي تعرّف عليه أوتوماتون الـ parser كصيغة جاهزة للاختزال إلى LHS، وليس مجرد تطابق شكلي بسيط.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="summary">
+      <h2 class="section-title">الخلاصة التي يجب أن تبقى في ذهنك</h2>
+      <p class="section-intro">
+        إذا أردت أن تشرح الموضوع لنفسك في 20 ثانية، فقل: <strong>LL(1)</strong> parser يقرأ من اليسار
+        إلى اليمين، ويقرر أي قاعدة يوسّع بها nonterminal اعتمادًا على lookahead واحد. أما
+        <strong>LR(0)</strong> parser فيقرأ من اليسار إلى اليمين أيضًا، لكنه يبني من الأسفل إلى الأعلى عبر
+        <strong>shift</strong> و <strong>reduce</strong> حتى يصل إلى <strong>accept action</strong> في القواعد المكبرة.
+      </p>
+      <p class="muted">
+        هذا الملف صُمم ليكون مكمّلًا مباشرًا لمحاضرة <span class="lecture-link">نظرية لغات البرمجة3.pdf</span>
+        ويمكن فتحه محليًا في المتصفح بدون أي تثبيت أو مكتبات إضافية.
+      </p>
+    </section>
+
+    <section class="section">
+      <div class="footer-grid">
+        <article class="card">
+          <h3>كيف تستخدم الصفحة للمذاكرة؟</h3>
+          <ul class="clean">
+            <li>ابدأ بالمقارنة العامة حتى تعرف الفرق بين المدرستين.</li>
+            <li>شغّل المثال التفاعلي لـ LL(1) حتى ترى معنى التوسيع والمطابقة، ولاحظ أن كل شاشة تمثل لحظة واحدة واضحة داخل الخوارزمية.</li>
+            <li>بعدها شغّل المثال التفاعلي لـ LR(0) حتى ترى متى يحدث reduce.</li>
+            <li>أعد التسلسل بنفسك ورقيًا بدون النظر للشاشة.</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <h3>اقتراح تطوير لاحق</h3>
+          <p>
+            يمكن لاحقًا تحويل هذا الملف إلى نسخة أكبر فيها: توليد Parsing Table تلقائي، رسم parse tree،
+            وتمارين تفاعلية يطلب منك فيها اختيار الخطوة الصحيحة قبل كشف الحل.
+          </p>
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const ll1Steps = [
+      {
+        stack: ["$", "E"],
+        input: ["(", "n", "+", "(", "n", ")", ")", "*", "n", "$"],
+        action: "البداية: نضع الرمز الابتدائي E في الـ stack. هذه هي لحظة ما قبل أول قرار: أعلى الـ stack هو E، والرمز القادم من الإدخال هو (.",
+        mental: "عقل LL(1) الآن يقول: أنا لا أقرأ عشوائيًا، بل أحاول اختيار production مناسب لـ E بناءً على lookahead الحالي."
+      },
+      {
+        stack: ["$", "X", "T"],
+        input: ["(", "n", "+", "(", "n", ")", ")", "*", "n", "$"],
+        action: "بعد تطبيق القاعدة E → T X صار الـ stack بهذا الشكل. وضعنا X ثم T بالعكس حتى يصبح T هو الأعلى ويُعالَج أولًا.",
+        mental: "القاعدة العامة: عندما تختار production، أنت لا تطابق الإدخال مباشرة؛ أنت توسّع nonterminal إلى خطة أصغر."
+      },
+      {
+        stack: ["$", "X", "N", "F"],
+        input: ["(", "n", "+", "(", "n", ")", ")", "*", "n", "$"],
+        action: "بعد اختيار T → F N صار أعلى الـ stack هو F. هذه الشاشة تمثل الحالة مباشرة بعد توسيع T.",
+        mental: "في هذه اللحظة parser يتجه إلى أصغر وحدة ممكنة قادرة على تفسير القوس أو الرقم، وهي F."
+      },
+      {
+        stack: ["$", "X", "N", ")", "E", "("],
+        input: ["(", "n", "+", "(", "n", ")", ")", "*", "n", "$"],
+        action: "بعد توسيع F إلى ( E ) أصبح القوس ( في أعلى الـ stack. الخطوة التالية مباشرة ستكون match مع أول رمز في الإدخال.",
+        mental: "عندما ترى ( مع F، فهذه إشارة إلى أن factor الحالي ليس رقمًا بل تعبير داخل قوس."
+      },
+      {
+        stack: ["$", "X", "N", ")", "X", "T"],
+        input: ["n", "+", "(", "n", ")", ")", "*", "n", "$"],
+        action: "بعد مطابقة ( واستهلاكها من الإدخال، وسّعنا E الداخلية إلى T X. الآن بدأ تحليل التعبير الموجود داخل القوس.",
+        mental: "الـ parser دخل مستوى أعمق من التعبير، لكن نفس القواعد تتكرر. هذا هو جمال grammar recursion."
+      },
+      {
+        stack: ["$", "X", "N", ")", "X", "N", "n"],
+        input: ["n", "+", "(", "n", ")", ")", "*", "n", "$"],
+        action: "بعد توسيع T إلى F N ثم F إلى n صار أعلى الـ stack هو terminal n. الخطوة التالية هنا هي match مع n القادمة في الإدخال.",
+        mental: "الآن حدث أول match حقيقي لرمز محتوى، لا مجرد قوس."
+      },
+      {
+        stack: ["$", "X", "N", ")", "X"],
+        input: ["+", "(", "n", ")", ")", "*", "n", "$"],
+        action: "بعد مطابقة n اختيرت N → λ لأن lookahead هو +، ثم وُسِّعت X إلى A T X. لذلك أصبح A هو الجزء الأعلى الذي سيحدد نوع العامل الحسابي.",
+        mental: "هذه من أهم لحظات LL(1): اختيار λ ليس عشوائيًا، بل لأن lookahead لا يناسب M F N."
+      },
+      {
+        stack: ["$", "X", "N", ")", "X", "T", "A"],
+        input: ["+", "(", "n", ")", ")", "*", "n", "$"],
+        action: "بما أن أعلى الـ stack هو A والـ lookahead هو +، نختار A → +. هذه الشاشة تسبق مباشرة عملية match للرمز +.",
+        mental: "الـ parser يرى الآن أنه داخل tail للتعبير، أي جزء الإضافة بعد أول term."
+      },
+      {
+        stack: ["$", "X", "N", ")", "X", "N", ")", "E", "("],
+        input: ["(", "n", ")", ")", "*", "n", "$"],
+        action: "بعد مطابقة + دخلنا إلى term جديد. تم توسيع T إلى F N ثم F إلى ( E )، ولهذا نرى بداية تعبير داخلي ثانٍ.",
+        mental: "يمكنك تخيل LL(1) هنا كأنه يفتح قوسًا جديدًا ويستدعي نفس المنطق من جديد."
+      },
+      {
+        stack: ["$", "X", "N", ")", "X", "N", ")", "X", "N", "n"],
+        input: ["n", ")", ")", "*", "n", "$"],
+        action: "داخل القوس الداخلي وُسِّعت E إلى T X ثم T إلى F N ثم F إلى n. هذه اللحظة تسبق مباشرة مطابقة n الداخلية.",
+        mental: "هذا الجزء يوضح أن التعابير المتداخلة لا تحتاج قواعد جديدة؛ فقط مستويات أكثر من نفس grammar."
+      },
+      {
+        stack: ["$", "X", "N", ")", "X", "N", ")"],
+        input: [")", ")", "*", "n", "$"],
+        action: "بعد مطابقة n الداخلية اختيرت N → λ و X → λ لأن lookahead هو ). لذلك أصبح القوس ) في الأعلى وهو جاهز للمطابقة.",
+        mental: "القوس المغلق يعني: أوقف التوسع الداخلي وارجع للمستوى السابق."
+      },
+      {
+        stack: ["$", "X", "N", ")"],
+        input: [")", "*", "n", "$"],
+        action: "بعد إغلاق القوس الداخلي نكرر الفكرة في المستوى السابق: N → λ و X → λ لأن lookahead ما زال ). لذلك أصبح القوس الخارجي جاهزًا للمطابقة.",
+        mental: "الآن انتهى الجزء ( n + ( n ) ) بالكامل وأصبح parser جاهزًا لما بعده."
+      },
+      {
+        stack: ["$", "X", "N", "F", "M"],
+        input: ["*", "n", "$"],
+        action: "بعد مطابقة القوس الخارجي أصبح lookahead هو *. لذلك اختيرت N → M F N، وأصبح M في الأعلى ليتحوّل إلى * ثم يُطابق.",
+        mental: "هذه اللحظة توضّح لماذا N مسؤول عن الضرب: لأنه يمثل tail خاص بالـ term."
+      },
+      {
+        stack: ["$", "X", "N", "n"],
+        input: ["n", "$"],
+        action: "بعد مطابقة * حللنا F التالي إلى n، ولذلك نرى n في أعلى الـ stack وهي جاهزة للمطابقة النهائية.",
+        mental: "الضرب يحتاج عاملًا جديدًا بعده، ولهذا ظهر F آخر."
+      },
+      {
+        stack: ["$"],
+        input: ["$"],
+        action: "بعد مطابقة n الأخيرة اختيرت N → λ ثم X → λ لأننا وصلنا إلى نهاية الإدخال. وجود $ في الـ stack والـ input يعني accept.",
+        mental: "هنا تنتهي الرحلة: parser نجح لأنه استهلك الإدخال كله وحقق الاشتقاق دون تعارض."
+      }
+    ];
+
+    const lr0Steps = [
+      {
+        stack: ["$0"],
+        input: ["(", "(", "a", ")", ")", "$"],
+        action: "البداية في الحالة 0. ننظر إلى الإدخال القادم (، والجدول يقول shift 3.",
+        mental: "عقل LR(0) لا يفكر: أي قاعدة أوسّع؟ بل يفكر: ما الإجراء المناسب لهذه الحالة وهذا الرمز؟"
+      },
+      {
+        stack: ["$0", "(3"],
+        input: ["(", "a", ")", ")", "$"],
+        action: "نفذنا shift لأول قوس، فأصبح stack يحتوي الرمز ( ومعه الحالة 3.",
+        mental: "كل shift في LR يدفع الرمز والحالة الناتجة معًا، لأن القرار القادم يعتمد على الحالة الجديدة."
+      },
+      {
+        stack: ["$0", "(3", "(3"],
+        input: ["a", ")", ")", "$"],
+        action: "ما زلنا في حالة تسمح بقوس جديد، لذلك نفذنا shift ثاني إلى الحالة 3 مرة أخرى.",
+        mental: "التكرار هنا طبيعي لأن grammar تسمح بأقواس متداخلة."
+      },
+      {
+        stack: ["$0", "(3", "(3", "a2"],
+        input: [")", ")", "$"],
+        action: "الرمز القادم a ومن الحالة 3 نذهب إلى shift 2. الآن أصبح a على الـ stack ومعه الحالة 2.",
+        mental: "وجود a في الحالة 2 يعني أننا وصلنا إلى item مكتمل يسمح بالاختزال."
+      },
+      {
+        stack: ["$0", "(3", "(3", "A4"],
+        input: [")", ")", "$"],
+        action: "الحالة 2 تعطي reduce بالقاعدة A → a. حذفنا a2 ووضعنا A ثم استخدمنا GOTO من الحالة السابقة 3 فدخلنا الحالة 4.",
+        mental: "هذه لحظة reduce: parser تعرّف أن الرمز a وحده يشكل nonterminal كاملًا اسمه A."
+      },
+      {
+        stack: ["$0", "(3", "(3", "A4", ")5"],
+        input: [")", "$"],
+        action: "في الحالة 4 ومع الرمز )، الجدول يقول shift 5. الآن أصبح لدينا الشكل ( A ).",
+        mental: "بمجرد اكتمال النمط (A) نقترب من reduce أكبر."
+      },
+      {
+        stack: ["$0", "(3", "A4"],
+        input: [")", "$"],
+        action: "الحالة 5 تعطي reduce بالقاعدة A → (A). لذلك اختزلنا (3 A4 )5 إلى A، ثم استخدمنا GOTO من الحالة 3 فأصبحت A4.",
+        mental: "هذا هو جوهر bottom-up: التعرف على handle كامل ثم طيه إلى رمز أعلى."
+      },
+      {
+        stack: ["$0", "(3", "A4", ")5"],
+        input: ["$"],
+        action: "مرة أخرى من الحالة 4 وعلى الرمز ) ننفذ shift 5. الآن اكتمل النمط الخارجي أيضًا.",
+        mental: "صار لدينا (A) خارجي جاهز للاختزال النهائي."
+      },
+      {
+        stack: ["$0", "A1"],
+        input: ["$"],
+        action: "الحالة 5 تعطي reduce بالقاعدة A → (A). بعد الاختزال واستخدام GOTO من الحالة 0 وصلنا إلى A1.",
+        mental: "كل الأقواس المتداخلة اختُزلت الآن إلى nonterminal واحد يمثل التعبير كله."
+      },
+      {
+        stack: ["$0", "A1"],
+        input: ["$"],
+        action: "في هذه اللحظة وصل parser إلى accept action في الحالة النهائية. لقد بُنيت البنية كاملة من الأسفل للأعلى بنجاح.",
+        mental: "إذا استطعت قراءة هذه السلسلة من shift/reduce، فأنت فهمت LR(0) عمليًا."
+      }
+    ];
+
+    const steppers = {
+      ll1: {
+        steps: ll1Steps,
+        index: 0,
+        stackEl: document.getElementById("ll1-stack"),
+        inputEl: document.getElementById("ll1-input"),
+        actionEl: document.getElementById("ll1-action"),
+        mentalEl: document.getElementById("ll1-mental"),
+        counterEl: document.getElementById("ll1-counter"),
+        progressEl: document.getElementById("ll1-progress"),
+        renderStack: (tokens) => tokens.map((token, idx) => `<div class="stack-token ${idx === tokens.length - 1 ? "top" : ""}">${token}</div>`).join(""),
+        renderInput: (tokens) => tokens.map((token, idx) => `<div class="input-token ${idx === 0 ? "next" : ""}">${token}</div>`).join("")
+      },
+      lr0: {
+        steps: lr0Steps,
+        index: 0,
+        stackEl: document.getElementById("lr0-stack"),
+        inputEl: document.getElementById("lr0-input"),
+        actionEl: document.getElementById("lr0-action"),
+        mentalEl: document.getElementById("lr0-mental"),
+        counterEl: document.getElementById("lr0-counter"),
+        progressEl: document.getElementById("lr0-progress"),
+        renderStack: (tokens) => tokens.map((token) => `<div class="state-box">${token}</div>`).join(""),
+        renderInput: (tokens) => tokens.map((token, idx) => `<div class="input-token ${idx === 0 ? "next" : ""}">${token}</div>`).join("")
+      }
+    };
+
+    function updateStepper(name) {
+      const stepper = steppers[name];
+      const step = stepper.steps[stepper.index];
+      stepper.stackEl.innerHTML = stepper.renderStack(step.stack);
+      stepper.inputEl.innerHTML = stepper.renderInput(step.input);
+      stepper.actionEl.textContent = step.action;
+      stepper.mentalEl.textContent = step.mental;
+      stepper.counterEl.textContent = `الخطوة ${stepper.index + 1} من ${stepper.steps.length}`;
+      const progress = ((stepper.index + 1) / stepper.steps.length) * 100;
+      stepper.progressEl.style.width = `${progress}%`;
+    }
+
+    function changeStep(name, action) {
+      const stepper = steppers[name];
+      if (action === "next" && stepper.index < stepper.steps.length - 1) stepper.index += 1;
+      if (action === "prev" && stepper.index > 0) stepper.index -= 1;
+      if (action === "reset") stepper.index = 0;
+      updateStepper(name);
+    }
+
+    document.querySelectorAll("button[data-target]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const target = button.dataset.target;
+        const action = button.dataset.action;
+        changeStep(target, action);
+      });
+    });
+
+    updateStepper("ll1");
+    updateStepper("lr0");
+  </script>
+</body>
+</html>
